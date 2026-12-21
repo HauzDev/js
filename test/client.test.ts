@@ -80,11 +80,11 @@ beforeAll(() => {
 			message(ws, m) {
 				const msg = JSON.parse(String(m));
 				gwMessages.push(msg);
-				if (msg.type === "subscribe") {
+				if (msg.type === "subscribe_posts") {
 					ws.send(
 						JSON.stringify({
 							type: "subscribed",
-							community: msg.community,
+							scope: "posts",
 							events: msg.events,
 						}),
 					);
@@ -92,7 +92,7 @@ beforeAll(() => {
 						JSON.stringify({
 							type: "post",
 							event: "COMMENT_CREATED",
-							community: msg.community,
+							community: "sala",
 							post: {
 								id: "291034857736212490",
 								type: "POST",
@@ -138,7 +138,7 @@ test("login, post, erro de rota, 204, 403, ratelimit e gateway", async () => {
 	const client = new Client({
 		baseURL: base,
 		notifications: new NotificationFlagsBitField(["Mention"]).bitfield,
-		communities: { sala: 3 },
+		posts: 3,
 	});
 	const events: string[] = [];
 	client.on("postCreate", () => events.push("post"));
@@ -202,7 +202,7 @@ test("login, post, erro de rota, 204, 403, ratelimit e gateway", async () => {
 	expect(events).toContain("notif:MENTION:bia");
 	expect(
 		gwMessages.some(
-			(m) => m.type === "subscribe" && m.community === "sala" && m.events === 3,
+			(m) => m.type === "subscribe_posts" && m.events === 3,
 		),
 	).toBe(true);
 	client.destroy();

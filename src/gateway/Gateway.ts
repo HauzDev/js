@@ -19,8 +19,8 @@ export interface GatewayOptions {
   maxReconnectDelay?: number
   /** Flags de notificação iniciais. */
   notifications?: number
-  /** Comunidades iniciais: nome → flags (`1` posts, `2` comentários, `3` ambos). */
-  communities?: Record<string, number>
+  /** Flags iniciais de postagens/comentários de todas as comunidades onde o app está instalado (`1` posts, `2` comentários, `3` ambos). */
+  posts?: number
 }
 
 /** Mensagens do servidor. */
@@ -28,7 +28,7 @@ export type GatewayMessage =
   | { type: "ready" }
   | { type: "notification"; notification: any }
   | { type: "unread" }
-  | { type: "subscribed"; scope?: "notifications"; community?: string; events: number }
+  | { type: "subscribed"; scope?: "notifications" | "posts"; events: number }
   | { type: "unsubscribed"; community: string; reason?: string }
   | { type: "post"; event: "POST_CREATED" | "COMMENT_CREATED"; community: string; post: any }
   | { type: "error"; code: number; community?: string }
@@ -56,7 +56,7 @@ export interface GatewayEvents {
  * Normalmente é usado via {@link Client} (`client.login()`); está exposto em
  * `client.gateway` para inscrições manuais.
  *
- * - Nada chega sem inscrição ({@link setNotifications}, {@link subscribe}).
+ * - Nada chega sem inscrição ({@link setNotifications}, {@link subscribePosts}).
  * - A inscrição vale só enquanto o socket está aberto; esta classe a **reenvia sozinha**
  *   ao reconectar. Eventos do período fora do ar **não** são reenviados: busque-os por
  *   `community.fetchFeed()`.
@@ -69,8 +69,8 @@ export class Gateway extends EventEmitter {
 
   /** Flags de notificação desejadas. */
   notifications: number
-  /** Inscrições desejadas por comunidade. */
-  readonly communities = new Map<string, number>()
+  /** Flags desejadas de postagens/comentários (global, todas as comunidades instaladas). */
+  posts = 0
   /** `true` entre o `ready` e o fechamento. */
   ready = false
 
@@ -84,7 +84,7 @@ export class Gateway extends EventEmitter {
     super()
     this.notifications = 0
     if (options.notifications) this.setNotifications(options.notifications)
-    for (const [c, e] of Object.entries(options.communities ?? {})) this.subscribe(c, e)
+    if (options.posts) this.subscribePosts(options.posts)
   }
 
   /**
@@ -120,24 +120,16 @@ export class Gateway extends EventEmitter {
   }
 
   /**
-   * Inscreve o app nos eventos de uma comunidade. Repetir **troca** as flags; `0` cancela.
+   * Inscreve o app nas postagens/comentários de **todas** as comunidades onde está instalado.
+   * O servidor acompanha sozinho instalações (até ~30 s de atraso) e desinstalações
+   * (`unsubscribed` com `reason: "uninstalled"`). Repetir **troca** as flags; `0` cancela.
    * @param events `1` postagens, `2` comentários, `3` ambos.
-   * @throws {HauzValidationError} flags inválidas ou mais de 130 comunidades neste socket.
+   * @throws {HauzValidationError} flags inválidas.
    */
-  subscribe(community: string, events: number = 3): void {
-    if (!community) throw new HauzValidationError("Informe a comunidade.")
+  subscribePosts(events: number = 3): void {
     if (![0, 1, 2, 3].includes(Number(events))) throw new HauzValidationError("`events` deve ser 0, 1, 2 ou 3.")
-    if (events === 0) return this.unsubscribe(community)
-    if (!this.communities.has(community) && this.communities.size >= Limits.GatewayCommunitiesPerSocket)
-      throw new HauzValidationError(`Cada socket acompanha até ${Limits.GatewayCommunitiesPerSocket} comunidades.`)
-    this.communities.set(community, Number(events))
-    this.send({ type: "subscribe", community, events: Number(events) })
-  }
-
-  /** Cancela a inscrição numa comunidade. */
-  unsubscribe(community: string): void {
-    this.communities.delete(community)
-    this.send({ type: "unsubscribe", community })
+    this.posts = Number(events)
+    this.send({ type: "subscribe_posts", events: this.posts })
   }
 
   private send(payload: object): void {
@@ -182,7 +174,7 @@ export class Gateway extends EventEmitter {
         this.everReady = true
         // Reenvia as inscrições desejadas.
         if (this.notifications) this.send({ type: "subscribe_notifications", events: this.notifications })
-        for (const [community, events] of this.communities) this.send({ type: "subscribe", community, events })
+        if (this.posts) this.send({ type: "subscribe_posts", events: this.posts })
         if (!settled && resolve) {
           settled = true
           resolve()

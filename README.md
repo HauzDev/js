@@ -8,7 +8,7 @@ import { Client, NotificationFlagsBitField } from "hauzdev.js"
 const client = new Client({
   // Receber menções e novos comentários/postagens da comunidade "sala".
   notifications: new NotificationFlagsBitField(["Mention"]).bitfield,
-  communities: { sala: 3 },
+  posts: 3,
 })
 
 client.on("ready", () => console.log(`Online como @${client.user.username}`))

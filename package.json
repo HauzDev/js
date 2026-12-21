@@ -1,6 +1,6 @@
 {
   "name": "hauzdev.js",
-  "version": "0.1.0-1",
+  "version": "0.1.0-2",
   "description": "Biblioteca para programar apps (bots) do Hauz.dev: API REST, gateway em tempo real, estruturas e builders.",
   "keywords": ["hauz", "hauz.dev", "bot", "app", "api", "websocket"],
   "license": "MIT",

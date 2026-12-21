@@ -44,7 +44,6 @@ export const Limits = {
   CommunitiesPerApp: 40,
   CommunitiesPerVerifiedApp: 130,
   /** Gateway. */
-  GatewayCommunitiesPerSocket: 130,
   GatewayMessageBytes: 1024,
   GatewayMaxSessions: 150,
 } as const
@@ -328,13 +327,9 @@ export const ErrorCodeMessages: Record<number, string> = {
 
 /** Códigos de erro enviados pelo gateway (mensagens `error`). */
 export const GatewayErrorCodes = {
-  /** Mensagem, tipo ou flags inválidos (só valem 1, 2 e 3 nas comunidades). */
+  /** Mensagem, tipo ou flags inválidos (postagens: 0 a 3). */
   InvalidMessage: 1,
-  /** Comunidade não existe. */
-  CommunityNotFound: 2,
-  /** O app não está instalado na comunidade. */
-  NotInstalled: 3,
-  /** Comunidades demais neste socket, ou conexões demais. */
+  /** Conexões demais. */
   TooMany: 4,
 } as const
 export type GatewayErrorCode = (typeof GatewayErrorCodes)[keyof typeof GatewayErrorCodes]

@@ -123,9 +123,7 @@ export class GatewayError extends HauzError {
 
 const GATEWAY_MESSAGES: Record<number, string> = {
   [GatewayErrorCodes.InvalidMessage]: "Mensagem, tipo ou flags inválidos.",
-  [GatewayErrorCodes.CommunityNotFound]: "A comunidade não existe.",
-  [GatewayErrorCodes.NotInstalled]: "O app não está instalado na comunidade.",
-  [GatewayErrorCodes.TooMany]: "Comunidades demais neste socket, ou conexões demais.",
+  [GatewayErrorCodes.TooMany]: "Conexões demais.",
 }
 
 export { describeRouteError, ROUTE_ERRORS } from "./routeErrors"

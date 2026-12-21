@@ -2,7 +2,7 @@ import { Client, NotificationFlagsBitField, PollBuilder } from "../src"
 
 const client = new Client({
   notifications: new NotificationFlagsBitField(["Mention"]).bitfield,
-  communities: { sala: 3 }, // posts e comentários da comunidade "sala"
+  posts: 3, // posts e comentários das comunidades onde o app está instalado
 })
 
 client.on("ready", () => console.log(`Online como @${client.user.username}`))

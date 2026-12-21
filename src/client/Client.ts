@@ -32,7 +32,7 @@ export interface ClientOptions {
    * Comunidades a acompanhar no gateway: nome → eventos (`1` postagens, `2` comentários, `3` ambos).
    * @example { sala: 3 }
    */
-  communities?: Record<string, number>
+  posts?: number
   /**
    * Cache de postagens e perfis (LRU). Padrão: 1.000.000 de entradas cada, sem expiração.
    * Use `false` para desligar.
@@ -58,8 +58,8 @@ export interface ClientEvents {
   postCreate: [post: Post]
   /** Comentário novo numa comunidade inscrita. */
   commentCreate: [post: Post]
-  /** Inscrição confirmada. `community` ausente = notificações. */
-  subscribed: [info: { community?: string; events: number }]
+  /** Inscrição confirmada (`scope`: `"notifications"` ou `"posts"`). */
+  subscribed: [info: { scope?: "notifications" | "posts"; events: number }]
   /** Inscrição cancelada; `reason: "uninstalled"` quando o app foi desinstalado da comunidade. */
   unsubscribed: [community: string, reason?: string]
   /** O gateway recusou uma mensagem (códigos em {@link GatewayErrorCodes}). */
@@ -85,7 +85,7 @@ export interface ClientEvents {
  *
  * const client = new Client({
  *   notifications: new NotificationFlagsBitField(["Mention"]).bitfield,
- *   communities: { sala: 3 },
+ *   posts: 3,
  * })
  *
  * client.on("ready", () => console.log(`Online como ${client.user.username}`))
@@ -168,7 +168,7 @@ export class Client extends EventEmitter<ClientEvents> {
       authorization: this.rest.authorization,
       reconnect: this.options.reconnect ?? true,
       ...(this.options.notifications ? { notifications: this.options.notifications } : {}),
-      ...(this.options.communities ? { communities: this.options.communities } : {}),
+      ...(this.options.posts ? { posts: this.options.posts } : {}),
     })
     this.gateway = gw
     gw.on("message", (m) => this.handleGatewayMessage(m))
@@ -183,20 +183,12 @@ export class Client extends EventEmitter<ClientEvents> {
   }
 
   /**
-   * Acompanha uma comunidade no gateway (`events`: `1` postagens, `2` comentários, `3` ambos).
-   * Funciona antes ou depois do `login()`.
+   * Acompanha postagens/comentários de todas as comunidades onde o app está instalado
+   * (`events`: `1` postagens, `2` comentários, `3` ambos; `0` cancela). Funciona antes ou depois do `login()`.
    */
-  subscribeCommunity(name: string, events: number = 3): void {
-    if (this.gateway) this.gateway.subscribe(name, events)
-    else {
-      this.options.communities ??= {}
-      this.options.communities[name] = events
-    }
-  }
-  /** Deixa de acompanhar uma comunidade. */
-  unsubscribeCommunity(name: string): void {
-    if (this.gateway) this.gateway.unsubscribe(name)
-    else delete this.options.communities?.[name]
+  subscribePosts(events: number = 3): void {
+    if (this.gateway) this.gateway.subscribePosts(events)
+    else this.options.posts = events
   }
   /** Define as notificações recebidas (soma de flags). */
   subscribeNotifications(flags: number): void {
@@ -231,7 +223,7 @@ export class Client extends EventEmitter<ClientEvents> {
           break
         }
         case "subscribed":
-          this.emit("subscribed", { ...(m.community ? { community: m.community } : {}), events: m.events })
+          this.emit("subscribed", { ...(m.scope ? { scope: m.scope } : {}), events: m.events })
           break
         case "unsubscribed":
           this.emit("unsubscribed", m.community, m.reason)

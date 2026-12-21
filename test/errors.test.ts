@@ -67,10 +67,10 @@ describe("erros", () => {
 		).toBeGreaterThan(Date.now());
 	});
 	test("GatewayError", () => {
-		const e = new GatewayError(GatewayErrorCodes.NotInstalled, "sala");
-		expect(e.code).toBe(3);
+		const e = new GatewayError(GatewayErrorCodes.InvalidMessage, "sala");
+		expect(e.code).toBe(1);
 		expect(e.community).toBe("sala");
-		expect(e.message).toContain("não está instalado");
+		expect(e.message).toContain("inválidos");
 		expect(e.message).toContain("sala");
 		expect(new GatewayError(99).message).toBe("Erro do gateway.");
 		expect(new GatewayError(1, undefined, "msg").message).toBe("msg");

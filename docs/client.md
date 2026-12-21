@@ -34,8 +34,7 @@ Lança `HauzError` (sem token), `HauzAPIError` (`code 1`, HTTP 401 — token inv
 ## Inscrições em tempo de execução
 
 ```ts
-client.subscribeCommunity("sala", 3)   // 1 posts, 2 comentários, 3 ambos; 0 cancela
-client.unsubscribeCommunity("sala")
+client.subscribePosts(3)   // todas as comunidades instaladas: 1 posts, 2 comentários, 3 ambos; 0 cancela
 client.subscribeNotifications(new NotificationFlagsBitField(["Mention", "Comment"]).bitfield)
 ```
 
@@ -49,7 +48,7 @@ client.subscribeNotifications(new NotificationFlagsBitField(["Mention", "Comment
 | `unread` | | Algo mudou nas notificações → `client.user.fetchNotifications()` |
 | `postCreate` | `Post` | Postagem nova em comunidade inscrita (inclui citações, reposts, eventos) |
 | `commentCreate` | `Post` | Comentário novo em comunidade inscrita |
-| `subscribed` | `{ community?, events }` | Inscrição confirmada (`community` ausente = notificações) |
+| `subscribed` | `{ scope?, events }` | Inscrição confirmada (`scope`: `"notifications"` ou `"posts"`) |
 | `unsubscribed` | `community, reason?` | Cancelada; `reason: "uninstalled"` se o app saiu da comunidade |
 | `gatewayError` | `GatewayError` | O gateway recusou uma mensagem (códigos em [Gateway](gateway.md)) |
 | `gatewayClose` | `code, reason, willReconnect` | Conexão fechada |

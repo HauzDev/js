@@ -26,14 +26,14 @@ Evento `unread`: algo mudou (ex.: marcadas como lidas); busque de novo `client.u
 Use `3` para os dois. Postagens que o app não pode ver (canal restrito, apagada) não são enviadas. O `Post` recebido é o mesmo que `posts.fetch()` devolveria.
 
 ```ts
-const client = new Client({ communities: { sala: 3, avisos: 1 } })
-client.subscribeCommunity("outra", CommunityEventFlags.CommentCreated)
-client.unsubscribeCommunity("avisos")
+const client = new Client({ posts: 3 })
+client.subscribePosts(CommunityEventFlags.CommentCreated) // troca as flags
+client.subscribePosts(0)                                  // cancela
 ```
 
-Limites: até **130 comunidades por socket**; mensagens de até **1024 bytes** (validado localmente).
+A inscrição é **global**: vale para todas as comunidades onde o app está instalado. O servidor entra sozinho nas novas (a conferência roda a cada 30 s, então pode demorar até isso) e sai das desinstaladas, enviando `unsubscribed` com `reason: "uninstalled"`. Mensagens de até **1024 bytes** (validado localmente).
 
-Repetir `subscribe` para a mesma comunidade **troca** as flags; `events: 0` cancela. Eventos do período em que o socket esteve fora **não** são reenviados: busque por `community.fetchFeed()`.
+Repetir `subscribe_posts` **troca** as flags; `events: 0` cancela. Eventos do período em que o socket esteve fora **não** são reenviados: busque por `community.fetchFeed()`.
 
 ### Erros do gateway (`gatewayError`)
 
@@ -41,12 +41,8 @@ Repetir `subscribe` para a mesma comunidade **troca** as flags; `events: 0` canc
 
 | `code` | Constante | Significado |
 |---|---|---|
-| `1` | `InvalidMessage` | Mensagem, tipo ou flags inválidos (só valem `1`, `2` e `3` em comunidades) |
-| `2` | `CommunityNotFound` | Comunidade não existe |
-| `3` | `NotInstalled` | O app não está instalado na comunidade |
-| `4` | `TooMany` | Comunidades demais neste socket, ou conexões demais |
-
-`error.community` indica a comunidade quando houver.
+| `1` | `InvalidMessage` | Mensagem, tipo ou flags inválidos (postagens: `0` a `3`) |
+| `4` | `TooMany` | Conexões demais |
 
 ### Fechamento (`gatewayClose`)
 
@@ -69,7 +65,7 @@ import { Gateway } from "hauz.js"
 const gw = new Gateway({ url: client.gatewayURL, authorization: client.rest.authorization })
 gw.on("message", (m) => console.log(m))
 await gw.connect()
-gw.subscribe("sala", 3)
+gw.subscribePosts(3)
 gw.setNotifications(1 << 9)
 ```
 

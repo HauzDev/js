@@ -84,46 +84,41 @@ describe("Gateway", () => {
   })
   test("inscrições feitas antes do ready são enviadas depois dele", async () => {
     const f = fake()
-    const g = gw(f, { notifications: 1 | 2, communities: { sala: 3, outra: 1 } })
+    const g = gw(f, { notifications: 1 | 2, posts: 3 })
     await g.connect()
-    await until(() => f.received.length === 3)
+    await until(() => f.received.length === 2)
     expect(f.received).toContainEqual({ type: "subscribe_notifications", events: 3 })
-    expect(f.received).toContainEqual({ type: "subscribe", community: "sala", events: 3 })
-    expect(f.received).toContainEqual({ type: "subscribe", community: "outra", events: 1 })
+    expect(f.received).toContainEqual({ type: "subscribe_posts", events: 3 })
   })
-  test("subscribe/unsubscribe/setNotifications online", async () => {
+  test("subscribePosts/setNotifications online", async () => {
     const f = fake()
     const g = gw(f)
     await g.connect()
-    g.subscribe("sala")
-    g.subscribe("sala", 1)
+    g.subscribePosts()
+    g.subscribePosts(1)
     g.setNotifications(new NotificationFlagsBitField(["Like"]))
-    g.subscribe("sala", 0)
+    g.subscribePosts(0)
     await until(() => f.received.length === 4)
     expect(f.received).toEqual([
-      { type: "subscribe", community: "sala", events: 3 },
-      { type: "subscribe", community: "sala", events: 1 },
+      { type: "subscribe_posts", events: 3 },
+      { type: "subscribe_posts", events: 1 },
       { type: "subscribe_notifications", events: 1 << 10 },
-      { type: "unsubscribe", community: "sala" },
+      { type: "subscribe_posts", events: 0 },
     ])
-    expect(g.communities.has("sala")).toBe(false)
+    expect(g.posts).toBe(0)
   })
   test("validações", () => {
     const g = gw(fake())
-    expect(() => g.subscribe("")).toThrow(HauzValidationError)
-    expect(() => g.subscribe("a", 4)).toThrow(/0, 1, 2 ou 3/)
+    expect(() => g.subscribePosts(4)).toThrow(/0, 1, 2 ou 3/)
     expect(() => g.setNotifications(-1)).toThrow(HauzValidationError)
     expect(() => g.setNotifications(1.5)).toThrow(HauzValidationError)
     expect(() => g.setNotifications(2 ** 31)).toThrow(HauzValidationError)
-    for (let i = 0; i < 130; i++) g.subscribe("c" + i)
-    expect(() => g.subscribe("extra")).toThrow(/130/)
-    expect(() => g.subscribe("c1", 1)).not.toThrow() // trocar flags não conta como nova
   })
   test("mensagem acima de 1024 bytes é recusada", async () => {
     const f = fake()
     const g = gw(f)
     await g.connect()
-    expect(() => g.subscribe("x".repeat(1100))).toThrow(/1024/)
+    expect(() => (g as any).send({ type: "x", pad: "x".repeat(1100) })).toThrow(/1024/)
   })
   test("HTTP 401 rejeita e emite invalidated", async () => {
     const f = fake({ refuse: 401 })
@@ -166,7 +161,7 @@ describe("Gateway", () => {
   })
   test("reconecta, emite resumed e reenvia inscrições", async () => {
     const f = fake()
-    const g = gw(f, { communities: { sala: 3 }, notifications: 4, maxReconnectDelay: 50 })
+    const g = gw(f, { posts: 3, notifications: 4, maxReconnectDelay: 50 })
     const events: string[] = []
     g.on("close", (_c, _r, will) => events.push("close:" + will))
     g.on("reconnecting", (a) => events.push("reconnecting:" + a))
@@ -178,7 +173,7 @@ describe("Gateway", () => {
     await until(() => events.includes("resumed"), 4000)
     expect(events).toEqual(["close:true", "reconnecting:1", "resumed"])
     await until(() => f.received.length === 2)
-    expect(f.received).toContainEqual({ type: "subscribe", community: "sala", events: 3 })
+    expect(f.received).toContainEqual({ type: "subscribe_posts", events: 3 })
     expect(f.received).toContainEqual({ type: "subscribe_notifications", events: 4 })
     expect(f.connections).toBe(2)
   })
@@ -242,14 +237,14 @@ describe("Client + gateway", () => {
   })
   test("emite ready, postCreate, commentCreate, notification, subscribed e erros do gateway", async () => {
     const f = fake()
-    const c = logged(f, { communities: { sala: 3 } })
+    const c = logged(f, { posts: 3 })
     const ev: string[] = []
     c.on("ready", () => ev.push("ready"))
     c.on("postCreate", (p) => ev.push(`post:${p.id}:${p.community?.name}`))
     c.on("commentCreate", (p) => ev.push(`comment:${p.id}`))
     c.on("notification", (n) => ev.push(`notif:${n.type}`))
     c.on("unread", () => ev.push("unread"))
-    c.on("subscribed", (i) => ev.push(`sub:${i.community ?? "-"}:${i.events}`))
+    c.on("subscribed", (i) => ev.push(`sub:${i.scope ?? "-"}:${i.events}`))
     c.on("unsubscribed", (n, r) => ev.push(`unsub:${n}:${r}`))
     c.on("gatewayError", (e) => ev.push(`gwerr:${e.code}:${e.community}`))
     await c.login()
@@ -259,32 +254,30 @@ describe("Client + gateway", () => {
     broadcast(f, { type: "post", event: "COMMENT_CREATED", community: "sala", post: rawPost("12") })
     broadcast(f, { type: "notification", notification: { id: "1", type: "LIKE", created_at: "2026-12-18T12:00:00Z" } })
     broadcast(f, { type: "unread" })
-    broadcast(f, { type: "subscribed", community: "sala", events: 3 })
+    broadcast(f, { type: "subscribed", scope: "posts", events: 3 })
     broadcast(f, { type: "subscribed", events: 5 })
     broadcast(f, { type: "unsubscribed", community: "sala", reason: "uninstalled" })
     broadcast(f, { type: "error", code: 3, community: "sala" })
     await until(() => ev.length >= 9)
-    expect(ev).toEqual(["ready", "post:11:sala", "comment:12", "notif:LIKE", "unread", "sub:sala:3", "sub:-:5", "unsub:sala:uninstalled", "gwerr:3:sala"])
+    expect(ev).toEqual(["ready", "post:11:sala", "comment:12", "notif:LIKE", "unread", "sub:posts:3", "sub:-:5", "unsub:sala:uninstalled", "gwerr:3:sala"])
     expect(c.posts.cache.has("11")).toBe(true)
   })
   test("subscribe antes do login vira opção; depois, vai ao gateway", async () => {
     const f = fake()
     const c = logged(f)
-    c.subscribeCommunity("a", 1)
-    c.subscribeCommunity("b")
-    c.unsubscribeCommunity("b")
+    c.subscribePosts(1)
     c.subscribeNotifications(2)
-    expect(c.options.communities).toEqual({ a: 1 })
+    expect(c.options.posts).toBe(1)
     expect(c.options.notifications).toBe(2)
     await c.login()
     await until(() => f.received.length === 2)
-    expect(f.received).toContainEqual({ type: "subscribe", community: "a", events: 1 })
+    expect(f.received).toContainEqual({ type: "subscribe_posts", events: 1 })
     f.received.length = 0
-    c.subscribeCommunity("z", 2)
-    c.unsubscribeCommunity("z")
+    c.subscribePosts(2)
+    c.subscribePosts(0)
     c.subscribeNotifications(1)
     await until(() => f.received.length === 3)
-    expect(f.received.map((m) => m.type)).toEqual(["subscribe", "unsubscribe", "subscribe_notifications"])
+    expect(f.received.map((m) => m.type)).toEqual(["subscribe_posts", "subscribe_posts", "subscribe_notifications"])
   })
   test("token invalidado e fechamento são repassados", async () => {
     const f = fake()
