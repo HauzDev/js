@@ -132,6 +132,9 @@ export class REST extends EventEmitter {
       } else if (opts.body !== undefined) {
         headers["Content-Type"] = "application/json"
         body = stringifyJSON(opts.body)
+      } else if (opts.method !== "GET") {
+        // Sem Content-Type o servidor trata DELETE/POST vazios como formulário cross-site (403).
+        headers["Content-Type"] = "application/json"
       }
 
       let res: Response
